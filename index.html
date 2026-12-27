@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Eg-walker Studio — Local-First CRDT/OT Hybrid</title>
+  <link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Eg-walker Studio <span class="ref-tag">EuroSys 2025 · arXiv:2409.14252</span></h1>
+        <p class="subtitle">Replicacao colaborativa com texto plano estacionario e grafo causal de eventos (Vp / Ve).</p>
+      </div>
+      <div class="toolbar">
+        <button id="btn-demo-conflict" type="button">Cenario Concorrente</button>
+        <button id="btn-merge-all" class="primary" type="button">Mesclar Todos</button>
+        <button id="btn-run-fuzz-top" type="button">Fuzz 200 Ops</button>
+        <button id="btn-export-json" type="button">Exportar JSON</button>
+        <label class="file-label" for="input-import-json">Importar JSON</label>
+        <input id="input-import-json" class="hidden-file" type="file" accept=".json,application/json">
+        <button id="btn-reset" class="danger" type="button">Resetar</button>
+      </div>
+    </header>
+
+    <div id="notice-bar" class="notice-bar" role="status" aria-live="polite"></div>
+
+    <section class="status-strip" aria-label="Estado de convergencia">
+      <span id="convergence-badge" class="convergence-badge synced">CONVERGIDO (SEC OK)</span>
+      <div class="metrics-row">
+        <span>Eventos no DAG: <strong id="metric-events">0</strong></span>
+        <span>Tombstones evitados: <strong id="metric-tombstones">0</strong></span>
+        <span>Pico temp. merge: <strong id="metric-temp-peak">0</strong> itens</span>
+      </div>
+    </section>
+
+    <section class="peers-grid" aria-label="Replicas locais">
+      <article class="peer-card" data-agent="alice">
+        <div class="peer-header">
+          <div class="peer-title">
+            <span class="peer-dot"></span>
+            <span>Alice</span>
+          </div>
+          <div class="toolbar">
+            <button id="toggle-alice" class="net-toggle online" type="button">ONLINE</button>
+            <button id="sync-alice" class="sm" type="button">Sync</button>
+          </div>
+        </div>
+        <textarea id="editor-alice" class="peer-editor" spellcheck="false" aria-label="Editor da Alice"></textarea>
+        <div class="peer-footer">
+          <span id="len-alice">0 chars | 0 ev</span>
+          <div id="frontier-alice" class="frontier-list"></div>
+        </div>
+      </article>
+
+      <article class="peer-card" data-agent="bob">
+        <div class="peer-header">
+          <div class="peer-title">
+            <span class="peer-dot"></span>
+            <span>Bob</span>
+          </div>
+          <div class="toolbar">
+            <button id="toggle-bob" class="net-toggle online" type="button">ONLINE</button>
+            <button id="sync-bob" class="sm" type="button">Sync</button>
+          </div>
+        </div>
+        <textarea id="editor-bob" class="peer-editor" spellcheck="false" aria-label="Editor do Bob"></textarea>
+        <div class="peer-footer">
+          <span id="len-bob">0 chars | 0 ev</span>
+          <div id="frontier-bob" class="frontier-list"></div>
+        </div>
+      </article>
+
+      <article class="peer-card" data-agent="carol">
+        <div class="peer-header">
+          <div class="peer-title">
+            <span class="peer-dot"></span>
+            <span>Carol</span>
+          </div>
+          <div class="toolbar">
+            <button id="toggle-carol" class="net-toggle online" type="button">ONLINE</button>
+            <button id="sync-carol" class="sm" type="button">Sync</button>
+          </div>
+        </div>
+        <textarea id="editor-carol" class="peer-editor" spellcheck="false" aria-label="Editor da Carol"></textarea>
+        <div class="peer-footer">
+          <span id="len-carol">0 chars | 0 ev</span>
+          <div id="frontier-carol" class="frontier-list"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="workspace-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Event Graph Causal (DAG)</h2>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-swatch frontier"></span>frontier</span>
+            <span class="legend-item"><span class="legend-swatch branch"></span>branch</span>
+            <span class="legend-item"><span class="legend-swatch vp"></span>Vp ativo</span>
+            <span id="dag-meta" class="panel-meta">0 nos</span>
+          </div>
+        </div>
+        <div id="dag-container" class="dag-container"></div>
+        <div id="dag-detail" class="dag-detail">Clique em um no do DAG para inspecionar id, parents, lamport e operacao.</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Inspetor Passo a Passo (retreat / advance / apply)</h2>
+          <div class="stepper-controls">
+            <button id="btn-step-prev" class="sm" type="button">◀</button>
+            <button id="btn-step-play" class="sm" type="button">Play</button>
+            <button id="btn-step-next" class="sm" type="button">▶</button>
+            <span id="step-counter" class="step-counter">0 / 0</span>
+          </div>
+        </div>
+        <div id="trace-current" class="trace-current">Nenhum merge concorrente executado ainda.</div>
+        <div id="trace-list" class="trace-list"></div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Memoria em Regime Estacionario</h2>
+          <span class="panel-meta">48 B/no CRDT estimado</span>
+        </div>
+        <div class="memory-body">
+          <svg id="memory-svg" class="memory-svg" role="img" aria-label="Comparativo de memoria Eg-walker vs CRDT"></svg>
+          <p id="memory-notes" class="memory-notes"></p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Simulador de Caos (Strong Eventual Consistency)</h2>
+          <span class="panel-meta">3 replicas + 3 permutacoes</span>
+        </div>
+        <div class="fuzz-body">
+          <div class="fuzz-controls">
+            <label for="fuzz-ops">Edicoes aleatorias:
+              <input id="fuzz-ops" type="number" min="10" max="600" step="10" value="200">
+            </label>
+            <button id="btn-run-fuzz" class="primary" type="button">Executar Fuzz</button>
+          </div>
+          <div id="fuzz-result" class="fuzz-result">Aguardando execucao do fuzzer.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/egwalker.js"></script>
+  <script src="js/dag-svg.js"></script>
+  <script src="js/fuzz.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
