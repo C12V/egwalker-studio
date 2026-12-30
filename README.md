@@ -1,5 +1,7 @@
 # egwalker-studio
 
+[![CI](https://github.com/C12V/egwalker-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/C12V/egwalker-studio/actions/workflows/ci.yml)
+
 Laboratorio interativo no navegador para o algoritmo Eg-walker (Gentle & Kleppmann, EuroSys 2025, arXiv:2409.14252).
 
 ## Arquitetura do algoritmo
